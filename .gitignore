@@ -1,0 +1,25 @@
+# Local databases, logs & runtime IPC files
+*.db
+*.db-wal
+*.db-shm
+*.log
+.show_trigger
+.blocked_alert
+
+# Secrets & developer keys
+installer/.release_key
+
+# Build & release artifacts
+build/
+dist/
+dist_*/
+release/
+exports/
+rainmeter/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/

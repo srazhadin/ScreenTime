@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Экранное время</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-dark">
+  <!-- 8-Direction Custom Frameless Resize Handles -->
+  <div class="resize-handle resize-n" onmousedown="startWindowResize('n')"></div>
+  <div class="resize-handle resize-s" onmousedown="startWindowResize('s')"></div>
+  <div class="resize-handle resize-e" onmousedown="startWindowResize('e')"></div>
+  <div class="resize-handle resize-w" onmousedown="startWindowResize('w')"></div>
+  <div class="resize-handle resize-ne" onmousedown="startWindowResize('ne')"></div>
+  <div class="resize-handle resize-nw" onmousedown="startWindowResize('nw')"></div>
+  <div class="resize-handle resize-se" onmousedown="startWindowResize('se')"></div>
+  <div class="resize-handle resize-sw" onmousedown="startWindowResize('sw')"></div>
+
+  <!-- Compact Floating Mini HUD (visible only when body.mini-mode is active) -->
+  <div class="mini-hud-view" id="miniHudView">
+    <div class="mini-hud-header" onmousedown="onTitlebarMouseDown(event)">
+      <div class="mini-hud-brand">
+        <span class="status-indicator-dot" id="miniStatusDot"></span>
+        <span>Screen Time</span>
+      </div>
+      <div class="mini-hud-controls no-drag">
+        <button class="mini-ctl-btn" title="Развернуть окно" onclick="toggleMiniMode(false)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+        <button class="mini-ctl-btn close" title="Скрыть" onclick="closeMainWindow()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mini-hud-body">
+      <div class="mini-today-row">
+        <div>
+          <div class="mini-label">СЕГОДНЯ</div>
+          <div class="mini-big-time" id="miniTodayTime">0 мин</div>
+        </div>
+        <button class="mini-pause-pill" id="btnMiniPauseTracking" onclick="toggleQuickPause()" title="Пауза / Возобновить">
+          ⏸ Пауза
+        </button>
+      </div>
+
+      <div class="mini-goal-wrap" id="miniGoalWrap" style="display:none;">
+        <div class="daily-goal-track">
+          <div class="daily-goal-fill" id="miniGoalFill" style="width: 0%;"></div>
+        </div>
+        <span class="mini-goal-pct" id="miniGoalPct">0%</span>
+      </div>
+
+      <div class="mini-active-row">
+        <span class="mini-active-app" id="miniActiveApp">Определение...</span>
+        <span class="mini-session-time" id="miniSessionTime">0 сек</span>
+      </div>
+
+      <div class="mini-focus-bar" id="miniFocusBar" style="display:none;">
+        <span class="mini-focus-dot"></span>
+        <span class="mini-focus-countdown" id="miniFocusTimer">25:00</span>
+        <div class="mini-focus-btns">
+          <button class="mini-tiny-btn" id="btnMiniFocusPause" onclick="togglePauseFocus()">⏸</button>
+          <button class="mini-tiny-btn danger" onclick="stopFocus()">■</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Desktop Shell -->
+  <div class="window-frame" id="fullWindowShell">
+    <!-- Custom 38px Titlebar -->
+    <header class="window-titlebar" onmousedown="onTitlebarMouseDown(event)" ondblclick="onTitlebarDblClick(event)">
+      <div class="titlebar-left">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </div>
+        <span class="titlebar-title">Экранное время</span>
+        <span class="admin-badge" id="adminBadge" title="Запущено от имени Администратора" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px;margin-right:3px;">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          Админ
+        </span>
+      </div>
+
+      <div class="titlebar-center">
+        <button class="titlebar-focus-pill no-drag" id="titlebarFocusPill" style="display:none;" onclick="switchView('focus')">
+          <span class="focus-pulse-dot"></span>
+          <span id="titlebarFocusText">Фокус 25:00</span>
+        </button>
+      </div>
+
+      <div class="titlebar-right no-drag">
+        <button class="tb-btn" id="btnCycleTheme" title="Сменить тему оформления" onclick="cycleTheme()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+          </svg>
+        </button>
+        <button class="tb-btn" id="btnPinTop" title="Поверх всех окон" onclick="togglePinOnTop()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="17" x2="12" y2="22"></line>
+            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+          </svg>
+        </button>
+        <button class="tb-btn" id="btnMiniMode" title="Компактный мини-виджет (Mini HUD)" onclick="toggleMiniMode(true)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <rect x="11" y="12" width="7" height="6" rx="1.5" fill="currentColor" fill-opacity="0.3"></rect>
+          </svg>
+        </button>
+
+        <span class="tb-divider"></span>
+
+        <button class="tb-btn tb-sys" title="Свернуть" onclick="minimizeMainWindow()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="6" y1="12" x2="18" y2="12"></line>
+          </svg>
+        </button>
+        <button class="tb-btn tb-sys" id="btnMaximize" title="Развернуть" onclick="toggleMaximizeWindow()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="6" width="12" height="12" rx="1.5"></rect>
+          </svg>
+        </button>
+        <button class="tb-btn tb-sys tb-close" title="Закрыть / В трей" onclick="closeMainWindow()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="7" y1="7" x2="17" y2="17"></line>
+            <line x1="17" y1="7" x2="7" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Sidebar + Content Stage -->
+    <div class="desktop-shell">
+      <aside class="app-sidebar">
+        <nav class="sidebar-nav">
+          <div class="sidebar-section-label">ОБЗОР</div>
+          <button class="nav-item active" id="navDay" onclick="switchView('day')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 14"></polyline>
+            </svg>
+            <span class="nav-text">День</span>
+            <span class="nav-kbd">1</span>
+          </button>
+
+          <button class="nav-item" id="navWeek" onclick="switchView('week')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span class="nav-text">Неделя</span>
+            <span class="nav-kbd">2</span>
+          </button>
+
+          <div class="sidebar-section-label">ПРОДУКТИВНОСТЬ</div>
+          <button class="nav-item" id="navFocus" onclick="switchView('focus')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="5"></line>
+            </svg>
+            <span class="nav-text">Фокус</span>
+            <span class="nav-badge focus" id="navFocusBadge" style="display:none;">25:00</span>
+          </button>
+
+          <button class="nav-item" id="navRestrictions" onclick="switchView('restrictions')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            <span class="nav-text">Ограничения</span>
+            <span class="nav-badge blocked" id="navBlockedBadge" style="display:none;">0</span>
+          </button>
+
+          <button class="nav-item" id="navAnalytics" onclick="switchView('analytics')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span class="nav-text">Аналитика</span>
+            <span class="nav-kbd">5</span>
+          </button>
+
+          <div class="sidebar-section-label">СООБЩЕСТВО</div>
+          <button class="nav-item" id="navFriends" onclick="switchView('friends')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="nav-text">Друзья</span>
+            <span class="nav-badge focus" id="navFriendsBadge" style="display:none;">0</span>
+            <span class="nav-kbd">6</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <!-- Compact Real-time Live Status Card -->
+          <div class="live-status-bar sidebar-live-card" id="liveStatusBar" onclick="openLiveAppDetail()">
+            <div class="live-card-top">
+              <div class="live-status-left">
+                <span class="status-indicator-dot" id="statusDot"></span>
+                <span class="live-status-badge" id="liveStatusBadge">Активен</span>
+              </div>
+              <span class="live-status-chevron" id="liveStatusChevron" style="display:none;">›</span>
+            </div>
+            <div class="live-status-title" id="liveStatusTitle">Определение...</div>
+            <div class="live-status-sub" id="liveStatusSub">Клавиатура и мышь активны</div>
+          </div>
+
+          <div class="sidebar-footer-actions">
+            <button class="sidebar-tool-btn" id="btnQuickPause" onclick="toggleQuickPause()" title="Приостановить / Возобновить трекинг">
+              <span id="quickPauseLabel">⏸ Пауза</span>
+            </button>
+            <button class="sidebar-tool-btn" id="btnSettings" onclick="openSettings()" title="Настройки">
+              <span>⚙ Настройки</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Scrollable Main Stage -->
+      <div class="content-stage" id="contentStage">
+        <div class="stage-inner">
+
+          <!-- OTA Update Banner (v4.1) -->
+          <div class="update-banner" id="updateBanner" style="display:none;">
+            <div class="update-banner-left">
+              <span class="update-badge" id="updateBadgeVersion">v4.2.0</span>
+              <div class="update-banner-text">
+                <strong id="updateBannerTitle">Доступно обновление Screen Time</strong>
+                <span id="updateBannerNotes">Нажмите «Обновить сейчас» для автоматической установки</span>
+              </div>
+            </div>
+            <div class="update-banner-right">
+              <div class="update-progress-wrap" id="updateProgressWrap" style="display:none;">
+                <div class="update-progress-track">
+                  <div class="update-progress-fill" id="updateProgressFill" style="width:0%;"></div>
+                </div>
+                <span class="update-progress-pct" id="updateProgressLabel">0%</span>
+              </div>
+              <button class="btn-primary" id="btnInstallUpdateNow" onclick="startAppUpdate()">Обновить сейчас</button>
+              <button class="modal-close-btn" id="btnDismissUpdate" onclick="dismissUpdateBanner()" title="Скрыть">&times;</button>
+            </div>
+          </div>
+
+          <!-- Overview View (Day & Week) -->
+          <div id="overviewView">
+            <div class="date-navigator">
+              <div class="date-nav-group">
+                <button class="nav-arrow-btn" onclick="navigateDate(-1)" title="Предыдущий период">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+
+                <div class="date-display">
+                  <span class="date-label" id="currentDateLabel">Сегодня</span>
+                </div>
+
+                <button class="nav-arrow-btn" id="btnNavNext" onclick="navigateDate(1)" title="Следующий период">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
+
+                <button class="today-shortcut-btn is-hidden" id="btnToday" onclick="goToToday()">Сегодня</button>
+              </div>
+
+              <button class="btn-secondary-sm" id="btnCopyReport" onclick="copyDailyReport()" title="Скопировать отчёт дня в буфер обмена">
+                📋 Копировать отчёт
+              </button>
+            </div>
+
+            <!-- Weekly Days Row -->
+            <div class="week-days-container" id="weekDaysBar"></div>
+
+            <main class="main-content">
+              <!-- Primary Summary Card -->
+              <section class="card summary-card">
+                <div class="summary-header">
+                  <div class="summary-title-row">
+                    <span class="summary-caption" id="summaryCaption">ЭКРАННОЕ ВРЕМЯ ЗА ДЕНЬ</span>
+                    <div class="summary-comparison" id="summaryComparison">
+                      <span class="comparison-pill" id="comparisonPill">
+                        <span id="comparisonText">Ожидание данных...</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="summary-big-time" id="summaryBigTime">0 ч 00 мин</div>
+                  <div class="summary-idle-notice" id="summaryIdleNotice">
+                    <span class="idle-icon">⏳</span>
+                    <span id="idleNoticeText">В режиме ожидания (AFK): 0 мин</span>
+                  </div>
+
+                  <!-- Daily Screen Time Goal Progress -->
+                  <div class="daily-goal-wrap" id="dailyGoalBarWrap" style="display:none;">
+                    <div class="daily-goal-top">
+                      <span id="dailyGoalLabel">Дневная цель: 0 ч</span>
+                      <span id="dailyGoalPercent">0%</span>
+                    </div>
+                    <div class="daily-goal-track">
+                      <div class="daily-goal-fill" id="dailyGoalFill" style="width: 0%;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chart-wrapper">
+                  <canvas id="screenTimeChart"></canvas>
+                  <div class="chart-tooltip" id="mainChartTooltip" style="display:none;"></div>
+                  <div class="chart-labels-row" id="chartLabelsRow"></div>
+                </div>
+
+                <div class="category-stacked-bar" id="categoryStackedBar"></div>
+                <div class="category-chips-row" id="categoryChipsRow"></div>
+              </section>
+
+              <!-- Top Browser Sites Card -->
+              <section class="card sites-card" id="topSitesCard" style="display:none;">
+                <div class="detail-card-header">
+                  <h3>🌐 Топ сайтов в браузере</h3>
+                  <span class="apps-count-badge" id="topSitesCountBadge">0</span>
+                </div>
+                <div class="top-sites-list" id="topSitesList"></div>
+              </section>
+
+              <!-- Apps Breakdown & Timeline Card -->
+              <section class="card apps-card">
+                <div class="apps-header">
+                  <div class="apps-header-left">
+                    <h2 id="appsCardTitle">Самые используемые</h2>
+                    <span class="apps-count-badge" id="appsCountBadge">0 прилож.</span>
+                  </div>
+                  <div class="apps-header-controls">
+                    <div class="mini-tabs" id="appsViewTabs">
+                      <button class="mini-tab-btn active" id="btnAppsTabApps" onclick="switchAppsSubTab('apps')">Приложения</button>
+                      <button class="mini-tab-btn" id="btnAppsTabTimeline" onclick="switchAppsSubTab('timeline')">Хронология</button>
+                    </div>
+                    <div class="search-box">
+                      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                      <input type="text" id="appSearchInput" placeholder="Поиск (Ctrl+K)..." oninput="filterApps()">
+                    </div>
+                  </div>
+                </div>
+
+                <div id="appsSectionContainer">
+                  <div id="activeCategoryFilterWrap" class="category-filter-banner" style="display:none;"></div>
+                  <div class="apps-list" id="appsList"></div>
+
+                  <div class="empty-state" id="emptyState" style="display:none;">
+                    <div class="empty-icon">☕</div>
+                    <h3>Нет данных за этот день</h3>
+                    <p>В этот период активность не зафиксирована или компьютер был выключен.</p>
+                  </div>
+                </div>
+
+                <div id="dayTimelineSection" style="display:none;">
+                  <div class="timeline-summary-bar" id="timelineSummaryBar"></div>
+                  <div class="timeline-list" id="dayTimelineList"></div>
+                  <div class="empty-state" id="timelineEmptyState" style="display:none;">
+                    <div class="empty-icon">🕒</div>
+                    <h3>Хронология за этот день пуста</h3>
+                    <p>Зафиксированные интервалы использования приложений появятся здесь автоматически.</p>
+                  </div>
+                </div>
+              </section>
+            </main>
+          </div>
+
+          <!-- Deep Focus / Pomodoro + Focus Shield View -->
+          <section id="focusView" class="focus-view" style="display:none;">
+            <div class="view-page-header">
+              <div>
+                <h2 class="page-title">Режим фокуса и Focus Shield</h2>
+                <p class="page-sub">Таймер глубокой работы с автоматической блокировкой отвлекающих приложений на уровне системы</p>
+              </div>
+            </div>
+
+            <div class="focus-hero-grid">
+              <!-- Timer Ring Card -->
+              <div class="card focus-timer-card">
+                <div class="pomodoro-ring-wrap">
+                  <svg class="pomodoro-ring-svg" viewBox="0 0 200 200">
+                    <circle class="pomodoro-ring-bg" cx="100" cy="100" r="86"></circle>
+                    <circle class="pomodoro-ring-progress" id="focusTimerRing" cx="100" cy="100" r="86"></circle>
+                  </svg>
+                  <div class="pomodoro-ring-center">
+                    <span class="pomodoro-phase-label" id="focusPhaseLabel">ГОТОВ К ФОКУСУ</span>
+                    <span class="pomodoro-time-text" id="focusTimerText">25:00</span>
+                  </div>
+                </div>
+
+                <input type="text" class="focus-goal-input" id="focusLabelInput" placeholder="Над чем работаете? (например: Проект / Учёба)">
+
+                <div class="focus-presets-row" id="focusPresetsRow">
+                  <button class="preset-pill" data-mins="15" data-mode="work" onclick="selectFocusPreset(15, 'work', this)">15 мин</button>
+                  <button class="preset-pill active" data-mins="25" data-mode="work" onclick="selectFocusPreset(25, 'work', this)">25 мин</button>
+                  <button class="preset-pill" data-mins="45" data-mode="work" onclick="selectFocusPreset(45, 'work', this)">45 мин</button>
+                  <button class="preset-pill" data-mins="60" data-mode="work" onclick="selectFocusPreset(60, 'work', this)">60 мин</button>
+                  <button class="preset-pill" data-mins="90" data-mode="work" onclick="selectFocusPreset(90, 'work', this)">90 мин</button>
+                  <button class="preset-pill break" data-mins="5" data-mode="break" onclick="selectFocusPreset(5, 'break', this)">Перерыв 5м</button>
+                </div>
+
+                <div class="focus-actions-row">
+                  <button class="btn-primary focus-main-btn" id="btnFocusStart" onclick="startFocus()">🎯 Начать фокус</button>
+                  <button class="btn-secondary-lg" id="btnFocusPause" onclick="togglePauseFocus()" style="display:none;">⏸ Пауза</button>
+                  <button class="btn-danger-lg" id="btnFocusStop" onclick="stopFocus()" style="display:none;">■ Завершить</button>
+                </div>
+              </div>
+
+              <!-- Focus Shield + KPIs -->
+              <div class="focus-side-col">
+                <div class="card">
+                  <div class="detail-card-header">
+                    <h3>🛡️ Focus Shield (блокировка на время сессии)</h3>
+                  </div>
+                  <p class="kpi-sub">Выбранные категории будут мгновенно закрыты и заблокированы до конца фокус-сессии:</p>
+                  <div class="shield-chips-grid" id="focusShieldChips">
+                    <button class="shield-chip active" data-cat="games" onclick="toggleFocusShieldCategory('games')">🎮 Игры</button>
+                    <button class="shield-chip active" data-cat="entertainment" onclick="toggleFocusShieldCategory('entertainment')">🎬 Медиа и видео</button>
+                    <button class="shield-chip" data-cat="social" onclick="toggleFocusShieldCategory('social')">💬 Общение</button>
+                    <button class="shield-chip" data-cat="browsers" onclick="toggleFocusShieldCategory('browsers')">🌐 Браузеры</button>
+                  </div>
+                </div>
+
+                <div class="focus-kpi-grid">
+                  <div class="card kpi-card">
+                    <span class="kpi-label">СЕГОДНЯ СЕССИЙ</span>
+                    <span class="kpi-value" id="focusTodayCount">0</span>
+                    <span class="kpi-sub">завершённых фокус-блоков</span>
+                  </div>
+                  <div class="card kpi-card">
+                    <span class="kpi-label">ФОКУС СЕГОДНЯ</span>
+                    <span class="kpi-value" id="focusTodayMins">0 мин</span>
+                    <span class="kpi-sub" id="focusTotalHours">Всего: 0 мин</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="detail-card-header">
+                <h3>Недавние фокус-сессии</h3>
+              </div>
+              <div class="focus-history-list" id="focusHistoryList"></div>
+            </div>
+          </section>
+
+          <!-- Restrictions & Downtime View -->
+          <section id="restrictionsView" class="restrictions-view" style="display:none;">
+            <div class="view-page-header">
+              <div>
+                <h2 class="page-title">Ограничения и Тихие часы</h2>
+                <p class="page-sub">Глобальное расписание отдыха, лимиты целых категорий, PIN-защита и список активных блокировок</p>
+              </div>
+            </div>
+
+            <!-- Security Card: PIN & Strict Mode -->
+            <div class="card security-card" id="securityCard">
+              <div class="detail-card-header">
+                <div class="detail-card-header-left">
+                  <h3>🔐 Защита ограничений</h3>
+                  <span class="apps-count-badge" id="securityPinStatusBadge">PIN не задан</span>
+                </div>
+                <button class="btn-secondary-sm" id="btnManagePin" onclick="openPinSetupModal()">Задать PIN-код</button>
+              </div>
+              <div class="settings-item" style="margin-top:2px;">
+                <div class="settings-item-info">
+                  <span class="settings-item-title">Строгий режим (Strict Mode)</span>
+                  <span class="settings-item-desc">Запрещает ослаблять или снимать активные лимиты, «Тихие часы» и Focus Shield. Для отключения требуется PIN-код.</span>
+                </div>
+                <div class="settings-item-control">
+                  <label class="ios-switch">
+                    <input type="checkbox" id="chkStrictMode" onchange="onStrictModeToggled()">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Downtime ("Тихие часы") Card -->
+            <div class="card downtime-card">
+              <div class="detail-card-header">
+                <div class="detail-card-header-left">
+                  <h3>🌙 Тихие часы (Downtime)</h3>
+                  <span class="downtime-badge" id="downtimeStatusBadge">Выключены</span>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="chkDowntimeEnabled">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <p class="kpi-sub">В заданное расписание выбранные категории автоматически блокируются на уровне Windows до окончания интервала.</p>
+
+              <div class="downtime-form-grid">
+                <div class="manage-field">
+                  <label for="downtimeStart">Будни: начало</label>
+                  <input type="time" id="downtimeStart" value="23:00">
+                </div>
+                <div class="manage-field">
+                  <label for="downtimeEnd">Будни: окончание</label>
+                  <input type="time" id="downtimeEnd" value="07:00">
+                </div>
+                <label class="downtime-warn-check">
+                  <input type="checkbox" id="chkDowntimeWarn" checked>
+                  <span>Предупреждать за 5 минут до начала</span>
+                </label>
+              </div>
+
+              <div class="downtime-weekend-wrap">
+                <label class="downtime-warn-check" style="padding-bottom:0;">
+                  <input type="checkbox" id="chkDowntimeWeekend" onchange="toggleDowntimeWeekendRow()">
+                  <span>Отдельное расписание для выходных (Сб–Вс)</span>
+                </label>
+                <div class="downtime-form-grid" id="downtimeWeekendRow" style="display:none; margin-top:8px;">
+                  <div class="manage-field">
+                    <label for="downtimeWeekendStart">Выходные: начало</label>
+                    <input type="time" id="downtimeWeekendStart" value="01:00">
+                  </div>
+                  <div class="manage-field">
+                    <label for="downtimeWeekendEnd">Выходные: окончание</label>
+                    <input type="time" id="downtimeWeekendEnd" value="09:00">
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="field-caption">Категории под ограничением в Тихие часы:</div>
+                <div class="shield-chips-grid" id="downtimeCategoryChips"></div>
+              </div>
+
+              <div class="downtime-actions">
+                <button class="btn-primary" onclick="saveDowntimeSettings()">Сохранить расписание</button>
+              </div>
+            </div>
+
+            <!-- Currently Blocked Apps -->
+            <div class="card" id="activeBlocksCard">
+              <div class="detail-card-header">
+                <h3>🔒 Заблокировано сейчас</h3>
+                <span class="apps-count-badge" id="activeBlocksCount">0</span>
+              </div>
+              <div class="active-blocks-list" id="activeBlocksList"></div>
+            </div>
+
+            <!-- Category Daily Limits -->
+            <div class="card">
+              <div class="detail-card-header">
+                <h3>📂 Дневные лимиты по категориям</h3>
+              </div>
+              <p class="kpi-sub">Как только суммарное время всех приложений категории достигнет лимита — вся категория блокируется до 00:00.</p>
+              <div class="category-limits-grid" id="categoryLimitsList"></div>
+            </div>
+
+            <!-- Configured App Limits -->
+            <div class="card">
+              <div class="detail-card-header">
+                <h3>⏱️ Индивидуальные лимиты приложений</h3>
+                <span class="apps-count-badge" id="restrictionsAppLimitsCount">0</span>
+              </div>
+              <div class="limits-list" id="restrictionsAppLimitsList"></div>
+            </div>
+          </section>
+
+          <!-- Analytics Dashboard View -->
+          <section id="analyticsView" class="analytics-view" style="display:none;">
+            <!-- Weekly Digest Summary Card -->
+            <div class="card digest-card" id="weeklyDigestCard">
+              <div class="detail-card-header">
+                <div class="detail-card-header-left">
+                  <h3>📈 Еженедельный дайджест</h3>
+                  <span class="apps-count-badge" id="digestPeriodBadge">—</span>
+                </div>
+                <span class="comparison-pill" id="digestDeltaPill" style="display:none;"></span>
+              </div>
+              <div class="digest-stats-row" id="digestStatsRow"></div>
+              <div class="digest-lines" id="digestLines"></div>
+            </div>
+
+            <div class="analytics-hero-grid">
+              <!-- Focus Score Card -->
+              <div class="card focus-card">
+                <div class="detail-card-header">
+                  <h3>Индекс фокуса</h3>
+                  <span class="apps-count-badge" id="focusScoreLabel">—</span>
+                </div>
+                <div class="focus-card-body">
+                  <div class="focus-ring-wrap">
+                    <svg class="focus-ring-svg" viewBox="0 0 100 100">
+                      <circle class="focus-ring-bg" cx="50" cy="50" r="40"></circle>
+                      <circle class="focus-ring-progress" id="focusRingProgress" cx="50" cy="50" r="40"></circle>
+                    </svg>
+                    <div class="focus-ring-center">
+                      <span class="focus-score-num" id="focusScoreValue">0%</span>
+                    </div>
+                  </div>
+                  <div class="focus-breakdown">
+                    <div class="focus-break-item">
+                      <span class="category-dot" style="background-color:#FF9500;"></span>
+                      <span class="focus-break-name">Продуктивность и код</span>
+                      <strong id="focusProdTime">0м</strong>
+                    </div>
+                    <div class="focus-break-item">
+                      <span class="category-dot" style="background-color:#007AFF;"></span>
+                      <span class="focus-break-name">Браузеры и общение</span>
+                      <strong id="focusNeutralTime">0м</strong>
+                    </div>
+                    <div class="focus-break-item">
+                      <span class="category-dot" style="background-color:#FF2D55;"></span>
+                      <span class="focus-break-name">Игры и видео</span>
+                      <strong id="focusLeisureTime">0м</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chronotype & Streaks Card -->
+              <div class="card chrono-card">
+                <div class="chrono-header">
+                  <span class="chrono-emoji" id="chronoEmoji">☀️</span>
+                  <div class="chrono-text">
+                    <span class="kpi-label">ВАШ РИТМ И ХРОНОТИП</span>
+                    <h3 id="chronoTitle">Дневной ритм</h3>
+                  </div>
+                </div>
+                <p class="chrono-desc" id="chronoDesc">Анализируем суточное распределение активности...</p>
+                <div class="streak-badges-row">
+                  <div class="streak-chip">
+                    <span>🔥 Серия:</span>
+                    <strong id="streakCurrent">0 дн.</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>🏆 Рекорд серии:</span>
+                    <strong id="streakLongest">0 дн.</strong>
+                  </div>
+                </div>
+                <div class="weekday-split-row" id="weekdayVsWeekend">Будни: — • Выходные: —</div>
+              </div>
+            </div>
+
+            <!-- Personal Insights Grid -->
+            <div class="insights-grid" id="analyticsInsightsGrid"></div>
+
+            <!-- Achievements Grid Card -->
+            <div class="card achievements-card">
+              <div class="detail-card-header">
+                <h3>🏆 Достижения</h3>
+                <span class="apps-count-badge" id="achievementsCountBadge">0 / 8</span>
+              </div>
+              <div class="achievements-grid" id="achievementsGrid"></div>
+            </div>
+
+            <!-- 6-Week Activity Heatmap Card -->
+            <div class="card heatmap-card">
+              <div class="detail-card-header">
+                <div>
+                  <h3>Карта активности за 6 недель</h3>
+                  <span class="kpi-sub" id="analyticsTotalSummary">Всего: 0 мин • В среднем 0 мин/день</span>
+                </div>
+                <div class="heatmap-legend">
+                  <span>Меньше</span>
+                  <span class="heatmap-cell level-0"></span>
+                  <span class="heatmap-cell level-1"></span>
+                  <span class="heatmap-cell level-2"></span>
+                  <span class="heatmap-cell level-3"></span>
+                  <span class="heatmap-cell level-4"></span>
+                  <span>Больше</span>
+                </div>
+              </div>
+              <div class="heatmap-wrap">
+                <div class="heatmap-weekdays">
+                  <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+                </div>
+                <div class="heatmap-grid" id="heatmapGrid"></div>
+                <div class="chart-tooltip" id="heatmapTooltip" style="display:none;"></div>
+              </div>
+            </div>
+
+            <!-- Active Limits Today Card -->
+            <div class="card limits-overview-card" id="analyticsLimitsCard">
+              <div class="detail-card-header">
+                <h3>Дневные лимиты приложений</h3>
+                <span class="apps-count-badge" id="analyticsLimitsCount">0</span>
+              </div>
+              <div class="limits-list" id="analyticsLimitsList"></div>
+            </div>
+
+            <!-- Top All-Time Apps Card -->
+            <div class="card top-alltime-card">
+              <div class="detail-card-header">
+                <h3>Лидеры за всё время</h3>
+                <span class="apps-count-badge" id="analyticsTopCount">Топ-8</span>
+              </div>
+              <div class="apps-list" id="analyticsTopAppsList"></div>
+            </div>
+          </section>
+
+          <!-- Friends & Privacy Dashboard View (v4.0) -->
+          <section id="friendsView" class="friends-view" style="display:none;">
+            <!-- Profile & Friend ID Hero Card -->
+            <div class="card friend-profile-hero">
+              <div class="friend-profile-top">
+                <div class="friend-identity-left">
+                  <button class="friend-avatar-btn" id="btnMyAvatar" onclick="cycleMyFriendAvatar()" title="Сменить аватар">🚀</button>
+                  <div class="friend-identity-fields">
+                    <div class="friend-name-row">
+                      <input type="text" id="inputFriendDisplayName" class="friend-name-input" maxlength="32" placeholder="Ваше имя...">
+                      <input type="text" id="inputFriendStatus" class="friend-status-input" maxlength="60" placeholder="Статус (например: В фокусе до 18:00)">
+                      <button class="btn-secondary-sm" onclick="saveMyFriendProfile()">Сохранить</button>
+                    </div>
+                    <div class="friend-id-row">
+                      <span class="friend-id-label">Ваш ID:</span>
+                      <button class="friend-id-pill" id="btnCopyMyId" onclick="copyMyFriendId()" title="Нажмите, чтобы скопировать">
+                        <span id="myFriendIdText">ST-••••-••••</span>
+                        <span class="friend-copy-hint">Копировать</span>
+                      </button>
+                      <span class="friend-sync-pill" id="friendSyncStatusBadge">Синхронизация...</span>
+                      <button class="btn-secondary-sm" id="btnManualSyncFriends" onclick="manualSyncFriends()">↻ Синхронизировать</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="friend-quick-toggles">
+                <label class="downtime-warn-check">
+                  <input type="checkbox" id="chkFriendShowLiveApp" checked onchange="onFriendQuickOptionChanged()">
+                  <span>Показывать активное приложение в реальном времени</span>
+                </label>
+                <label class="downtime-warn-check">
+                  <input type="checkbox" id="chkFriendInvisible" onchange="onFriendQuickOptionChanged()">
+                  <span>Режим невидимки (скрыть онлайн-статус)</span>
+                </label>
+                <label class="downtime-warn-check">
+                  <input type="checkbox" id="chkFriendHideFromTotal" onchange="onFriendQuickOptionChanged()">
+                  <span>Вычитать скрытые приложения из общего времени</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Add Friend & Requests Row -->
+            <div class="card friend-add-card">
+              <div class="detail-card-header">
+                <h3>Добавить друга по ID</h3>
+                <span class="kpi-sub" style="margin:0;">Обменяйтесь ID, чтобы видеть экранное время друг друга</span>
+              </div>
+              <div class="friend-add-bar">
+                <input type="text" id="inputAddFriendId" class="settings-text-input" placeholder="Например: ST-7A9K-4M2P" maxlength="20" onkeydown="if(event.key==='Enter') sendFriendRequestFromUi()">
+                <button class="btn-primary" onclick="sendFriendRequestFromUi()">Отправить заявку</button>
+              </div>
+              <div id="friendRequestsWrap" class="friend-requests-wrap" style="display:none;"></div>
+            </div>
+
+            <!-- Friends Grid -->
+            <div class="card">
+              <div class="detail-card-header">
+                <div class="detail-card-header-left">
+                  <h3>Мои друзья</h3>
+                  <span class="apps-count-badge" id="friendsCountBadge">0</span>
+                </div>
+                <span class="kpi-sub" style="margin:0;">Нажмите «Сравнить», чтобы увидеть подробности и рейтинг</span>
+              </div>
+              <div class="friends-grid" id="friendsGrid"></div>
+            </div>
+
+            <!-- Weekly Leaderboard + Privacy Center 2-column grid -->
+            <div class="friends-bottom-grid">
+              <!-- Weekly Leaderboard -->
+              <div class="card">
+                <div class="detail-card-header">
+                  <h3>🏆 Рейтинг за неделю</h3>
+                  <div class="segmented-control small" id="leaderboardSortCtrl">
+                    <button class="seg-btn active" id="btnLbFocus" onclick="setLeaderboardSort('focus')">По фокусу</button>
+                    <button class="seg-btn" id="btnLbTime" onclick="setLeaderboardSort('time')">По времени</button>
+                  </div>
+                </div>
+                <div class="leaderboard-list" id="friendsLeaderboardList"></div>
+              </div>
+
+              <!-- Privacy Center -->
+              <div class="card">
+                <div class="detail-card-header">
+                  <div class="detail-card-header-left">
+                    <h3>🔒 Центр приватности</h3>
+                    <span class="apps-count-badge" id="privacyHiddenCount">0 скрыто</span>
+                  </div>
+                  <div class="segmented-control small">
+                    <button class="seg-btn active" id="btnPrivacyTabApps" onclick="switchPrivacyTab('apps')">Приложения</button>
+                    <button class="seg-btn" id="btnPrivacyTabSites" onclick="switchPrivacyTab('sites')">Сайты</button>
+                  </div>
+                </div>
+                <p class="kpi-sub" style="margin:0 0 8px 0;">Скрытые приложения и сайты вырезаются локально и никогда не отправляются на сервер.</p>
+                <div class="privacy-search-row">
+                  <input type="text" id="inputPrivacySearch" class="settings-text-input" placeholder="Поиск или добавить вручную (например: tinder.com)..." oninput="renderPrivacyCatalog()">
+                  <button class="btn-secondary-sm" onclick="addManualPrivacyRule()">+ Скрыть</button>
+                </div>
+                <div class="privacy-list" id="privacyCatalogList"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- App Detail View -->
+          <section id="appDetailView" class="app-detail-view" style="display:none;">
+            <div class="detail-top-bar">
+              <button class="back-btn" onclick="closeAppDetail()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>Назад</span>
+              </button>
+
+              <div class="segmented-control" id="detailPeriodControl">
+                <button class="segment-btn active" id="btnDetailDay" onclick="switchDetailPeriod('day')">День</button>
+                <button class="segment-btn" id="btnDetailWeek" onclick="switchDetailPeriod('week')">Неделя</button>
+                <button class="segment-btn" id="btnDetailAll" onclick="switchDetailPeriod('all')">Всё время</button>
+              </div>
+            </div>
+
+            <div class="card detail-hero-card">
+              <div class="detail-hero-main">
+                <div class="detail-hero-left">
+                  <div class="detail-icon-wrapper" id="detailAppIcon"></div>
+                  <div class="detail-title-group">
+                    <div class="detail-title-row">
+                      <h2 id="detailAppName">Приложение</h2>
+                      <span class="app-category-badge" id="detailAppCategory">Категория</span>
+                    </div>
+                    <span class="detail-exe" id="detailAppExe">app.exe</span>
+                  </div>
+                </div>
+
+                <div class="detail-date-nav" id="detailDateNav">
+                  <button class="nav-arrow-btn" onclick="navigateDetailDate(-1)" title="Предыдущий период">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                  </button>
+                  <div class="detail-date-display">
+                    <span class="detail-date-label" id="detailDateLabel">Сегодня</span>
+                  </div>
+                  <button class="nav-arrow-btn" onclick="navigateDetailDate(1)" title="Следующий период">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                  </button>
+                  <button class="today-shortcut-btn is-hidden" id="btnDetailToday" onclick="goToDetailToday()">Сегодня</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card detail-manage-card">
+              <div class="detail-manage-grid">
+                <div class="manage-field">
+                  <label for="detailCategorySelect">Категория</label>
+                  <select id="detailCategorySelect" onchange="saveDetailOverride()">
+                    <option value="browsers">Браузеры</option>
+                    <option value="development">Разработка</option>
+                    <option value="social">Общение</option>
+                    <option value="entertainment">Медиа и видео</option>
+                    <option value="games">Игры</option>
+                    <option value="productivity">Продуктивность</option>
+                    <option value="system">Система и файлы</option>
+                    <option value="other">Другое</option>
+                  </select>
+                </div>
+
+                <div class="manage-field">
+                  <label for="detailLimitSelect">Лимит (будни)</label>
+                  <select id="detailLimitSelect" onchange="saveDetailLimit()">
+                    <option value="0">Без лимита</option>
+                    <option value="1">1 минута (тест)</option>
+                    <option value="5">5 минут / день (тест)</option>
+                    <option value="15">15 минут / день</option>
+                    <option value="30">30 минут / день</option>
+                    <option value="45">45 минут / день</option>
+                    <option value="60">1 час / день</option>
+                    <option value="90">1 ч 30 мин / день</option>
+                    <option value="120">2 часа / день</option>
+                    <option value="180">3 часа / день</option>
+                    <option value="240">4 часа / день</option>
+                  </select>
+                </div>
+
+                <div class="manage-field">
+                  <label for="detailWeekendLimitSelect">Лимит (выходные Сб–Вс)</label>
+                  <select id="detailWeekendLimitSelect" onchange="saveDetailLimit()">
+                    <option value="0">Как в будни</option>
+                    <option value="-1">Без лимита в выходные</option>
+                    <option value="30">30 минут / день</option>
+                    <option value="60">1 час / день</option>
+                    <option value="90">1 ч 30 мин / день</option>
+                    <option value="120">2 часа / день</option>
+                    <option value="180">3 часа / день</option>
+                    <option value="240">4 часа / день</option>
+                  </select>
+                </div>
+
+                <div class="manage-field">
+                  <label for="detailCustomNameInput">Своё название</label>
+                  <div class="manage-name-row">
+                    <input type="text" id="detailCustomNameInput" placeholder="Отображаемое имя...">
+                    <button class="btn-inline" onclick="saveDetailOverride()">Сохранить</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="detail-privacy-row">
+                <label class="downtime-warn-check" style="padding:0;">
+                  <input type="checkbox" id="chkDetailHideFromFriends" onchange="toggleAppHiddenFromDetail()">
+                  <span>🔒 Скрывать это приложение от друзей</span>
+                </label>
+              </div>
+
+              <div class="detail-protected-note" id="detailProtectedNote" style="display:none;">
+                🛡️ Критический системный процесс Windows защищён от блокировки запуска.
+              </div>
+
+              <div class="detail-blocked-banner" id="detailBlockedBanner" style="display:none;">
+                <div class="blocked-banner-info">
+                  <span class="blocked-banner-title" id="detailBlockedTitle">🔒 Приложение заблокировано — дневной лимит исчерпан</span>
+                  <span class="blocked-banner-sub" id="detailBlockedSub">Запуск заблокирован системой до 00:00 при любых способах открытия.</span>
+                </div>
+                <div class="blocked-banner-actions" id="detailBlockedActions">
+                  <button class="btn-unlock" onclick="extendDetailLimit(15)">+15 мин</button>
+                  <button class="btn-danger" onclick="removeDetailLimit()">Снять лимит</button>
+                </div>
+              </div>
+
+              <div class="detail-limit-progress" id="detailLimitProgressWrap" style="display:none;">
+                <div class="daily-goal-top">
+                  <span id="detailLimitProgressLabel">Сегодня использовано: 0 мин</span>
+                  <span id="detailLimitProgressPct">0%</span>
+                </div>
+                <div class="daily-goal-track">
+                  <div class="daily-goal-fill" id="detailLimitProgressFill" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-kpi-grid">
+              <div class="card kpi-card">
+                <span class="kpi-label" id="kpiPeriodLabel">ВРЕМЯ ЗА ДЕНЬ</span>
+                <div class="kpi-value-row">
+                  <span class="kpi-value" id="kpiPeriodTime">0 мин</span>
+                  <span class="comparison-pill" id="kpiPeriodDelta" style="display:none;"></span>
+                </div>
+                <span class="kpi-sub" id="kpiPeriodSub">0% от экранного времени</span>
+              </div>
+
+              <div class="card kpi-card">
+                <span class="kpi-label">СЕССИИ И ДЛИТЕЛЬНОСТЬ</span>
+                <span class="kpi-value" id="kpiSessionsCount">0</span>
+                <span class="kpi-sub" id="kpiSessionsSub">Нет данных</span>
+              </div>
+
+              <div class="card kpi-card">
+                <span class="kpi-label">ВРЕМЯ АКТИВНОСТИ</span>
+                <span class="kpi-value" id="kpiTimeWindow">—</span>
+                <span class="kpi-sub" id="kpiTimeWindowSub">Пик активности: —</span>
+              </div>
+
+              <div class="card kpi-card">
+                <span class="kpi-label">ВСЕГО ЗА ВСЁ ВРЕМЯ</span>
+                <span class="kpi-value" id="kpiAllTime">0 мин</span>
+                <span class="kpi-sub" id="kpiAllTimeSub">0 активных дней</span>
+              </div>
+            </div>
+
+            <div class="card detail-chart-card">
+              <div class="detail-card-header">
+                <h3 id="detailChartTitle">Активность по часам</h3>
+                <span class="apps-count-badge" id="detailChartBadge">—</span>
+              </div>
+              <div class="chart-wrapper detail-chart-wrapper">
+                <canvas id="appDetailChart"></canvas>
+                <div class="chart-tooltip" id="detailChartTooltip" style="display:none;"></div>
+                <div class="chart-labels-row" id="detailChartLabels"></div>
+              </div>
+            </div>
+
+            <div class="card detail-profile-card" id="detailHourlyProfileCard" style="display:none;">
+              <div class="detail-card-header">
+                <h3>В какое время суток используется чаще всего</h3>
+                <span class="apps-count-badge" id="detailProfilePeakBadge">—</span>
+              </div>
+              <div class="chart-wrapper compact-chart-wrapper">
+                <canvas id="appHourlyProfileChart"></canvas>
+                <div class="chart-tooltip" id="profileChartTooltip" style="display:none;"></div>
+                <div class="chart-labels-row">
+                  <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card detail-windows-card" id="detailWindowsCard">
+              <div class="detail-card-header">
+                <h3>Окна, вкладки и документы</h3>
+                <span class="apps-count-badge" id="detailWindowsCount">0</span>
+              </div>
+              <div class="detail-windows-list" id="detailWindowsList"></div>
+            </div>
+
+            <div class="card detail-sessions-card">
+              <div class="detail-card-header">
+                <div class="detail-card-header-left">
+                  <h3>История использования (по времени)</h3>
+                  <span class="apps-count-badge" id="detailSessionsBadge">0</span>
+                </div>
+                <span class="mode-tag" id="detailSessionsModeTag"></span>
+              </div>
+              <div class="detail-sessions-list" id="detailSessionsList"></div>
+              <button class="btn-secondary-full" id="btnShowMoreSessions" onclick="showMoreDetailSessions()" style="display:none;">Показать ещё</button>
+            </div>
+
+            <div class="card detail-days-card" id="detailDaysCard" style="display:none;">
+              <div class="detail-card-header">
+                <h3>Статистика по дням</h3>
+                <span class="apps-count-badge" id="detailDaysCount">0 дн.</span>
+              </div>
+              <div class="detail-days-list" id="detailDaysList"></div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" style="display:none;" onclick="handleModalOverlayClick(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Настройки</h3>
+        <button class="modal-close-btn" onclick="closeSettings()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Idle Detection Section -->
+        <div class="settings-group">
+          <div class="settings-group-header">УЧЁТ АКТИВНОСТИ И РЕЖИМ ОЖИДАНИЯ (AFK)</div>
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Порог неактивности</span>
+              <span class="settings-item-desc">Если мышь и клавиатура не трогаются, время окна браузера или игры перестаёт начисляться.</span>
+            </div>
+            <div class="settings-item-control">
+              <select id="selectIdleTimeout" onchange="onSettingChanged()">
+                <option value="15">15 секунд (тест)</option>
+                <option value="30">30 секунд</option>
+                <option value="60" selected>1 минута (рекомендуется)</option>
+                <option value="120">2 минуты</option>
+                <option value="300">5 минут</option>
+                <option value="600">10 минут</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Умный AFK для видео и созвонов (звук)</span>
+              <span class="settings-item-desc">Не ставить учёт на паузу, пока в Windows играет звук (фильм, YouTube, голосовой звонок)</span>
+            </div>
+            <div class="settings-item-control">
+              <label class="ios-switch">
+                <input type="checkbox" id="chkSmartAfkAudio" checked onchange="onSettingChanged()">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Белый список программ без AFK</span>
+              <span class="settings-item-desc">Процессы через запятую, для которых просмотр/звонок засчитывается без движения мыши</span>
+            </div>
+            <div class="settings-item-control">
+              <input type="text" id="inputSmartAfkApps" class="settings-text-input" placeholder="vlc.exe, zoom.exe, discord.exe" onchange="onSettingChanged()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Startup & Background Section -->
+        <div class="settings-group">
+          <div class="settings-group-header">ФОНОВЫЙ РЕЖИМ И СИСТЕМА</div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Запуск вместе с Windows</span>
+              <span class="settings-item-desc">Автоматически запускать трекер в трее при входе в систему</span>
+            </div>
+            <div class="settings-item-control">
+              <label class="ios-switch">
+                <input type="checkbox" id="chkAutostart" onchange="onSettingChanged()">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Сворачивать в системный трей</span>
+              <span class="settings-item-desc">При нажатии на крестик окно скрывается в трей и продолжает трекинг</span>
+            </div>
+            <div class="settings-item-control">
+              <label class="ios-switch">
+                <input type="checkbox" id="chkCloseToTray" checked onchange="onSettingChanged()">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Приостановить трекинг</span>
+              <span class="settings-item-desc">Временно отключить подсчёт экранного времени</span>
+            </div>
+            <div class="settings-item-control">
+              <label class="ios-switch">
+                <input type="checkbox" id="chkPauseTracking" onchange="onSettingChanged()">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Health & Goals -->
+        <div class="settings-group">
+          <div class="settings-group-header">ЗДОРОВЬЕ И ЦЕЛИ</div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Напоминание о перерыве</span>
+              <span class="settings-item-desc">Всплывающее предупреждение поверх окон при непрерывной работе</span>
+            </div>
+            <div class="settings-item-control">
+              <select id="selectBreakReminder" onchange="onSettingChanged()">
+                <option value="0" selected>Выключено</option>
+                <option value="15">Каждые 15 минут</option>
+                <option value="30">Каждые 30 минут</option>
+                <option value="45">Каждые 45 минут</option>
+                <option value="60">Каждый час</option>
+                <option value="90">Каждые 1.5 часа</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Дневная цель экранного времени</span>
+              <span class="settings-item-desc">Прогресс отображается на главном экране в режиме «День»</span>
+            </div>
+            <div class="settings-item-control">
+              <select id="selectDailyGoal" onchange="onSettingChanged()">
+                <option value="0" selected>Не задана</option>
+                <option value="120">2 часа в день</option>
+                <option value="240">4 часа в день</option>
+                <option value="360">6 часов в день</option>
+                <option value="480">8 часов в день</option>
+                <option value="600">10 часов в день</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Проверка уведомлений</span>
+              <span class="settings-item-desc">Показать тестовое всплывающее предупреждение поверх всех окон</span>
+            </div>
+            <div class="settings-item-control">
+              <button class="btn-secondary-sm" onclick="testNotification()">Проверить сейчас</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Appearance -->
+        <div class="settings-group">
+          <div class="settings-group-header">ВНЕШНИЙ ВИД</div>
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Тема оформления</span>
+              <span class="settings-item-desc">Выберите стиль интерфейса (также переключается кнопкой палитры вверху)</span>
+            </div>
+            <div class="settings-item-control">
+              <select id="selectTheme" onchange="onThemeChanged()">
+                <option value="dark" selected>Obsidian — Тёмная iOS</option>
+                <option value="amoled">Midnight — Чистый AMOLED</option>
+                <option value="aurora">Aurora — Глубокий индиго</option>
+                <option value="light">iOS Light — Светлая</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Management & Shortcuts -->
+        <div class="settings-group">
+          <div class="settings-group-header">ДАННЫЕ И ГОРЯЧИЕ КЛАВИШИ</div>
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Горячие клавиши</span>
+              <span class="settings-item-desc">1–5 — переключение вкладок • Ctrl+K — поиск • ←/→ — даты • Esc — назад</span>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Резервная копия базы данных (.db)</span>
+              <span class="settings-item-desc" id="backupStatusText">Сохранить полную копию базы или объединить данные из старого файла</span>
+            </div>
+            <div class="settings-item-control" style="display:flex;gap:6px;">
+              <button class="btn-secondary-sm" onclick="backupDatabase()">Создать бэкап</button>
+              <button class="btn-secondary-sm" onclick="importDatabase()">Импортировать</button>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Экспорт статистики (CSV / Excel)</span>
+              <span class="settings-item-desc" id="exportStatusText">Выгрузить всю историю активности в таблицу CSV</span>
+            </div>
+            <div class="settings-item-control">
+              <button class="btn-secondary-sm" onclick="exportDataCsv()">Экспортировать CSV</button>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Очистить историю активности</span>
+              <span class="settings-item-desc">Удалить все сохраненные записи времени</span>
+            </div>
+            <div class="settings-item-control">
+              <button class="btn-danger" onclick="confirmClearData()">Очистить всё</button>
+            </div>
+          </div>
+
+          <div class="settings-section-title" style="margin-top:6px;">Обновления программы</div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Версия <strong id="appVersionLabel">4.1.0</strong></span>
+              <span class="settings-item-desc" id="settingsUpdateStatus">Автоматическая проверка новых релизов</span>
+            </div>
+            <div class="settings-item-control">
+              <button class="btn-secondary-sm" onclick="checkUpdatesManually()">Проверить обновления</button>
+            </div>
+          </div>
+
+          <div class="settings-item">
+            <div class="settings-item-info">
+              <span class="settings-item-title">Проверять обновления автоматически</span>
+              <span class="settings-item-desc">Уведомлять при выходе новой версии без ручной пересылки файлов</span>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="chkAutoCheckUpdates" checked onchange="onSettingChanged()">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="closeSettings()">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Verification / Setup Modal -->
+  <div class="modal-overlay" id="pinModal" style="display:none;" onclick="if(event.target.id==='pinModal') closePinModal()">
+    <div class="modal-card pin-modal-card">
+      <div class="modal-header">
+        <h3 id="pinModalTitle">Введите PIN-код</h3>
+        <button class="modal-close-btn" onclick="closePinModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="gap:12px;">
+        <p class="kpi-sub" id="pinModalDesc">Для изменения этого ограничения требуется PIN-код.</p>
+        <div class="manage-field" id="pinCurrentWrap" style="display:none;">
+          <label for="pinCurrentInput">Текущий PIN-код</label>
+          <input type="password" id="pinCurrentInput" maxlength="6" inputmode="numeric" placeholder="••••">
+        </div>
+        <div class="manage-field">
+          <label for="pinPromptInput" id="pinInputLabel">PIN-код (4–6 цифр)</label>
+          <input type="password" id="pinPromptInput" maxlength="6" inputmode="numeric" placeholder="••••" onkeydown="if(event.key==='Enter') submitPinModal()">
+        </div>
+        <div class="pin-error-text" id="pinErrorText" style="display:none;"></div>
+      </div>
+      <div class="modal-footer" style="gap:8px;">
+        <button class="btn-danger" id="btnRemovePin" style="display:none;margin-right:auto;" onclick="removePinFromModal()">Удалить PIN</button>
+        <button class="btn-secondary-sm" onclick="closePinModal()">Отмена</button>
+        <button class="btn-primary" onclick="submitPinModal()">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friend Head-to-Head Compare Modal -->
+  <div class="modal-overlay" id="friendCompareModal" style="display:none;" onclick="if(event.target.id==='friendCompareModal') closeFriendCompare()">
+    <div class="modal-card friend-compare-modal-card">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="compareFriendAvatar" style="font-size:24px;">👤</span>
+          <div>
+            <h3 id="compareFriendName">Сравнение с другом</h3>
+            <span class="kpi-sub" id="compareFriendSub" style="margin:0;">—</span>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeFriendCompare()">&times;</button>
+      </div>
+      <div class="modal-body compare-modal-body" id="compareModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="closeFriendCompare()">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ui-toast" id="uiToast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
