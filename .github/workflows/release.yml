@@ -33,12 +33,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $v = "${{ steps.ver.outputs.version }}"
-          gh release view "v$v" *> $null
+          $ErrorActionPreference = 'Continue'
+          gh release view "v$v" 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             echo "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             Write-Host "Release v$v already exists - skipping build."
           } else {
             echo "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Release v$v does not exist yet - starting build."
           }
 
       - name: Set up Python 3.12
