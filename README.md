@@ -101,3 +101,27 @@ python main.py --minimized
 - **Приостановить трекинг**: временная остановка подсчета.
 - **Тема оформления**: Тёмная (iOS Dark) или Светлая (iOS Light).
 - **Очистить историю активности**: сброс данных за все дни.
+
+---
+
+## 🔐 Code Signing Policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Maintainers & Approvers:** [`srazhadin`](https://github.com/srazhadin) (Committer, Reviewer, Approver)
+- **Signing Workflow:** Official releases are built transparently from this public repository via [GitHub Actions](.github/workflows/release.yml) and submitted to SignPath for signing.
+
+## 🛡️ Privacy Policy
+
+- **Local-First Storage:** All application activity logs, window titles, limits, focus sessions, and eye-care progress are stored locally on your device (`%LOCALAPPDATA%\ScreenTime\screentime.db`, or `ScreenTime_Data\screentime.db` in Pocket mode).
+- **Zero Telemetry:** Screen Time does not collect analytics, telemetry, or crash reports.
+- **Optional Friends Sync (Opt-In):** Sharing screen time by Friend ID is strictly optional and mutual (accepted friendships only). You can hide any application or website locally in the **Privacy Center** before any summary is uploaded, enable Invisible Mode, or delete all data at any time in **Settings**.
+
+## 📦 Installation & Uninstallation
+
+- **Installer (`ScreenTime_Setup_v*.exe`):** Standard Windows installer with EULA, Desktop/Start Menu shortcut options, and automatic uninstaller in **Windows Settings → Apps → Installed apps** (automatically removes scheduled autostart task and IFEO blocks).
+- **Pocket (`ScreenTime_Pocket_v*.exe`):** Portable single-file executable requiring no installation. To uninstall, simply close the app and delete the `.exe` file along with the `ScreenTime_Data` folder next to it.
+
+## 📄 License
+
+Distributed under the [MIT License](LICENSE).

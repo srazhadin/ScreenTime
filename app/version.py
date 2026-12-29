@@ -4,7 +4,7 @@ Application version metadata and semantic version comparison helpers.
 
 import re
 
-APP_VERSION = "4.4.0"
+APP_VERSION = "4.4.1"
 
 
 def parse_version(ver: str) -> tuple[int, ...]:

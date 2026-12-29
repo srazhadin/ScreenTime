@@ -63,6 +63,22 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
 
+      - name: Sync PE version_info.txt
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $parts = $v.Split('.')
+          while ($parts.Count -lt 4) { $parts += '0' }
+          $tuple = "$($parts[0]), $($parts[1]), $($parts[2]), $($parts[3])"
+          $dot4 = "$($parts[0]).$($parts[1]).$($parts[2]).$($parts[3])"
+          $txt = Get-Content "installer\version_info.txt" -Raw
+          $txt = $txt -replace 'filevers=\([^)]+\)', "filevers=($tuple)"
+          $txt = $txt -replace 'prodvers=\([^)]+\)', "prodvers=($tuple)"
+          $txt = $txt -replace "u'FileVersion', u'[^']+'", "u'FileVersion', u'$dot4'"
+          $txt = $txt -replace "u'ProductVersion', u'[^']+'", "u'ProductVersion', u'$dot4'"
+          Set-Content "installer\version_info.txt" $txt -Encoding UTF8
+
       - name: Build ScreenTime.exe with PyInstaller
         if: steps.check.outputs.exists == 'false'
         shell: pwsh
@@ -101,6 +117,34 @@ jobs:
           $p = Start-Process -FilePath $pocketOut -ArgumentList "--self-check","--self-check-out",$tmp -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Pocket self-check failed with exit $($p.ExitCode)" }
           Get-Content $tmp
+
+      - name: Upload unsigned release artifacts
+        id: upload_unsigned
+        if: steps.check.outputs.exists == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release-binaries
+          path: |
+            release/ScreenTime_Setup_v*.exe
+            release/ScreenTime_Pocket_v*.exe
+
+      - name: Submit Signing Request to SignPath
+        if: steps.check.outputs.exists == 'false' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: 'screentime'
+          signing-policy-slug: 'release-signing'
+          github-artifact-id: '${{ steps.upload_unsigned.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: './signed-output'
+
+      - name: Replace unsigned binaries with signed ones
+        if: steps.check.outputs.exists == 'false' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          Copy-Item "./signed-output/*.exe" "./release/" -Force
 
       - name: Generate latest.json manifest
         if: steps.check.outputs.exists == 'false'

@@ -64,5 +64,6 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     uac_admin=False,
+    version=os.path.join(spec_dir, 'version_info.txt'),
     icon=[os.path.join(root_dir, 'app', 'icon.ico')],
 )
