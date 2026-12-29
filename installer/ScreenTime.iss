@@ -1,7 +1,7 @@
 ﻿#define MyAppName "Экранное время"
 #define MyAppEnName "Screen Time"
 #ifndef MyAppVersion
-#define MyAppVersion "4.3.0"
+#define MyAppVersion "4.4.0"
 #endif
 #define MyAppPublisher "Screen Time"
 #ifndef MyDistDir
@@ -25,7 +25,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
 #ifndef MyOutputBaseFilename
-#define MyOutputBaseFilename "ScreenTime_Setup_v4.3.0"
+#define MyOutputBaseFilename "ScreenTime_Setup_v4.4.0"
 #endif
 OutputBaseFilename={#MyOutputBaseFilename}
 SetupIconFile=..\app\icon.ico

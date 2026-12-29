@@ -201,6 +201,15 @@
             <span class="nav-kbd">5</span>
           </button>
 
+          <button class="nav-item" id="navEyeCare" onclick="switchView('eyecare')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span class="nav-text">Глаза и отдых</span>
+            <span class="nav-kbd">7</span>
+          </button>
+
           <div class="sidebar-section-label">СООБЩЕСТВО</div>
           <button class="nav-item" id="navFriends" onclick="switchView('friends')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -823,6 +832,101 @@
             </div>
           </section>
 
+          <!-- Eye Care Studio & Rest Mini-Games (v4.4) -->
+          <section id="eyecareView" class="eyecare-view" style="display:none;">
+            <div class="card eyecare-hero-card">
+              <div class="eyecare-hero-top">
+                <div>
+                  <h2 style="margin:0;font-size:19px;">👁️ Студия отдыха и гимнастики для глаз</h2>
+                  <p class="kpi-sub" style="margin:4px 0 0 0;">Научно обоснованные микро-перерывы (20-20-20, моргание, пальминг) и интерактивные мини-игры</p>
+                </div>
+                <div class="eyecare-stats-pills">
+                  <div class="eyecare-stat-pill">
+                    <span>Сегодня</span>
+                    <strong id="eyeStatToday">0</strong>
+                  </div>
+                  <div class="eyecare-stat-pill">
+                    <span>Серия</span>
+                    <strong id="eyeStatStreak">0 дн.</strong>
+                  </div>
+                  <div class="eyecare-stat-pill">
+                    <span>Рекорд</span>
+                    <strong id="eyeStatBest">0</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="eyecare-audio-row">
+                <span class="kpi-sub" style="margin:0;">Звуковое сопровождение:</span>
+                <div class="segmented-control small">
+                  <button class="seg-btn active" id="btnEyeAudio_chime" onclick="setEyeVoiceMode('chime')">🔔 Мягкие звуки</button>
+                  <button class="seg-btn" id="btnEyeAudio_voice" onclick="setEyeVoiceMode('voice')">🗣 Голос-инструктор</button>
+                  <button class="seg-btn" id="btnEyeAudio_mute" onclick="setEyeVoiceMode('mute')">🔇 Без звука</button>
+                </div>
+                <span class="apps-count-badge" title="Движок EyeVoiceEngine уже готов к подключению пакетов дикторов">Скоро: пакеты приятных голосов</span>
+              </div>
+            </div>
+
+            <!-- Interactive Arena -->
+            <div class="card eyecare-arena">
+              <div class="eyecare-hud">
+                <div class="eyecare-hud-left">
+                  <strong id="eyeHudTitle">Полный комплекс</strong>
+                  <span class="kpi-sub" id="eyeHudSub" style="margin:0;">Моргание → Восьмёрка → Ловец взгляда → 20-20-20 → Пальминг и дыхание.</span>
+                </div>
+                <div class="eyecare-hud-right">
+                  <div class="eyecare-hud-badge">
+                    <span>Очки</span>
+                    <strong id="eyeHudScore">0</strong>
+                  </div>
+                  <div class="eyecare-hud-badge timer">
+                    <span>Осталось</span>
+                    <strong id="eyeHudTimer">02:20</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="eyecare-canvas-wrap">
+                <canvas id="eyeCanvas"></canvas>
+              </div>
+
+              <div class="daily-goal-track" style="height:6px;">
+                <div class="daily-goal-fill" id="eyeProgressFill" style="width:0%;"></div>
+              </div>
+
+              <div class="eyecare-controls">
+                <button class="btn-primary" id="btnEyeStart" onclick="startEyeCareSession()">▶ Начать разминку</button>
+                <button class="btn-secondary-sm" id="btnEyePause" onclick="togglePauseEyeCare()" style="display:none;">⏸ Пауза</button>
+                <button class="btn-secondary-sm" id="btnEyeSkip" onclick="skipEyeStep()" style="display:none;">⏭ Следующий шаг</button>
+                <button class="btn-danger" id="btnEyeStop" onclick="stopEyeCareSession(true)" style="display:none;">■ Завершить</button>
+              </div>
+            </div>
+
+            <!-- Exercise Cards -->
+            <div class="eyecare-cards-grid" id="eyeExercisesGrid"></div>
+
+            <!-- Ergonomics Tip Card -->
+            <div class="card">
+              <div class="detail-card-header">
+                <h3>📐 Эргономика рабочего места (клинические рекомендации)</h3>
+              </div>
+              <div class="eyecare-ergo-grid">
+                <div class="eyecare-ergo-item">
+                  <strong>Правило 20-20-20</strong>
+                  <span>Каждые 20 минут смотрите на объект в 6+ метрах минимум 20 секунд — это снимает спазм аккомодации.</span>
+                </div>
+                <div class="eyecare-ergo-item">
+                  <strong>Угол взгляда 15–20° вниз</strong>
+                  <span>Верхняя граница экрана на уровне глаз уменьшает площадь испарения слезы и сухость глаз.</span>
+                </div>
+                <div class="eyecare-ergo-item">
+                  <strong>Полное моргание</strong>
+                  <span>Перед монитором частота моргания падает вдвое. Делайте полные мягкие смыкания век.</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <!-- App Detail View -->
           <section id="appDetailView" class="app-detail-view" style="display:none;">
             <div class="detail-top-bar">
@@ -1337,5 +1441,6 @@
   <div class="ui-toast" id="uiToast"></div>
 
   <script src="app.js"></script>
+  <script src="eyecare.js"></script>
 </body>
 </html>

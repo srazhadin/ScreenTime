@@ -177,8 +177,12 @@ function formatDateShort(dateStr) {
 
 // Sidebar View Switch
 function switchView(view) {
-  const validViews = ['day', 'week', 'focus', 'restrictions', 'analytics', 'friends'];
+  const validViews = ['day', 'week', 'focus', 'restrictions', 'analytics', 'friends', 'eyecare'];
   if (!validViews.includes(view)) view = 'day';
+
+  if (currentView === 'eyecare' && view !== 'eyecare' && typeof stopEyeCareSession === 'function') {
+    stopEyeCareSession(false);
+  }
 
   if (detailExe) {
     detailExe = null;
@@ -196,7 +200,8 @@ function switchView(view) {
     focus: 'navFocus',
     restrictions: 'navRestrictions',
     analytics: 'navAnalytics',
-    friends: 'navFriends'
+    friends: 'navFriends',
+    eyecare: 'navEyeCare'
   };
   Object.entries(navMap).forEach(([k, id]) => {
     const el = document.getElementById(id);
@@ -208,12 +213,14 @@ function switchView(view) {
   const restrEl = document.getElementById('restrictionsView');
   const analyticsEl = document.getElementById('analyticsView');
   const friendsEl = document.getElementById('friendsView');
+  const eyecareEl = document.getElementById('eyecareView');
 
   if (overviewEl) overviewEl.style.display = (view === 'day' || view === 'week') ? 'flex' : 'none';
   if (focusEl) focusEl.style.display = (view === 'focus') ? 'flex' : 'none';
   if (restrEl) restrEl.style.display = (view === 'restrictions') ? 'flex' : 'none';
   if (analyticsEl) analyticsEl.style.display = (view === 'analytics') ? 'flex' : 'none';
   if (friendsEl) friendsEl.style.display = (view === 'friends') ? 'flex' : 'none';
+  if (eyecareEl) eyecareEl.style.display = (view === 'eyecare') ? 'flex' : 'none';
 
   const stageEl = document.getElementById('contentStage');
   if (stageEl) stageEl.scrollTop = 0;
@@ -232,6 +239,10 @@ function switchView(view) {
   }
   if (view === 'friends') {
     loadFriends();
+    return;
+  }
+  if (view === 'eyecare') {
+    if (typeof initEyeCareView === 'function') initEyeCareView();
     return;
   }
 
@@ -3483,7 +3494,8 @@ document.addEventListener('keydown', (e) => {
     '3': 'focus',
     '4': 'restrictions',
     '5': 'analytics',
-    '6': 'friends'
+    '6': 'friends',
+    '7': 'eyecare'
   };
   if (tabByKey[e.key]) {
     e.preventDefault();

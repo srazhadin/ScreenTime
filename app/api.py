@@ -36,6 +36,8 @@ from app.database import (
     set_privacy_rule,
     get_privacy_catalog,
     build_sanitized_friend_snapshot,
+    save_eye_session,
+    get_eye_stats,
     set_app_limit,
     set_category_limit,
     set_app_override,
@@ -739,3 +741,12 @@ class ScreenTimeApi:
         if not self._updater:
             return {"status": "error", "message": "Сервис обновлений недоступен"}
         return self._updater.start_download_and_install()
+
+    # ========================================================
+    # Eye Care & Rest Mini-Games (v4.4)
+    # ========================================================
+    def save_eye_session(self, mode: str, duration_seconds: int, score: int = 0, completed: bool = True) -> dict:
+        return save_eye_session(mode, duration_seconds, score, completed)
+
+    def get_eye_stats(self) -> dict:
+        return get_eye_stats()

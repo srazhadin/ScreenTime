@@ -179,6 +179,19 @@ def init_db():
     );
     """)
 
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS eye_exercise_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        duration_seconds INTEGER NOT NULL,
+        score INTEGER NOT NULL DEFAULT 0,
+        completed INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_eye_date ON eye_exercise_sessions(date);")
+
     # Default settings
     default_settings = {
         "idle_timeout_seconds": "60",
@@ -3151,4 +3164,96 @@ def build_sanitized_friend_snapshot(live_status: dict | None = None) -> dict:
         "top_sites": filtered_sites[:8],
         "categories": categories_out,
         "week_days": week_days_out,
+    }
+
+
+# ========================================================
+# Eye Care & Rest Mini-Games Progress (v4.4)
+# ========================================================
+def save_eye_session(mode: str, duration_seconds: int, score: int = 0, completed: bool = True) -> dict:
+    """Persist a completed or stopped eye-care exercise / mini-game session."""
+    clean_mode = (mode or "full").strip()[:32]
+    dur = max(1, int(duration_seconds or 0))
+    pts = max(0, int(score or 0))
+    comp = 1 if completed else 0
+    today_str = date.today().strftime("%Y-%m-%d")
+    now_iso = datetime.now().isoformat()
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT INTO eye_exercise_sessions (date, mode, duration_seconds, score, completed, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (today_str, clean_mode, dur, pts, comp, now_iso))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "stats": get_eye_stats()}
+
+
+def get_eye_stats() -> dict:
+    """Return today's eye-care count/duration, streak days, best score, and recent sessions."""
+    today_str = date.today().strftime("%Y-%m-%d")
+    conn = get_connection()
+    cur = conn.cursor()
+
+    cur.execute("""
+        SELECT COUNT(*) AS cnt, COALESCE(SUM(duration_seconds), 0) AS sec
+        FROM eye_exercise_sessions
+        WHERE date = ? AND completed = 1
+    """, (today_str,))
+    t_row = cur.fetchone()
+    today_count = int(t_row["cnt"] or 0) if t_row else 0
+    today_seconds = int(t_row["sec"] or 0) if t_row else 0
+
+    cur.execute("""
+        SELECT COUNT(*) AS cnt, COALESCE(MAX(score), 0) AS best
+        FROM eye_exercise_sessions
+        WHERE completed = 1
+    """)
+    a_row = cur.fetchone()
+    total_sessions = int(a_row["cnt"] or 0) if a_row else 0
+    best_score = int(a_row["best"] or 0) if a_row else 0
+
+    cur.execute("""
+        SELECT DISTINCT date FROM eye_exercise_sessions
+        WHERE completed = 1
+        ORDER BY date DESC
+    """)
+    date_rows = [r["date"] for r in cur.fetchall()]
+    streak_days = 0
+    if date_rows:
+        date_set = set(date_rows)
+        cursor_d = date.today()
+        if cursor_d.strftime("%Y-%m-%d") not in date_set:
+            cursor_d = cursor_d - timedelta(days=1)
+        while cursor_d.strftime("%Y-%m-%d") in date_set:
+            streak_days += 1
+            cursor_d = cursor_d - timedelta(days=1)
+
+    cur.execute("""
+        SELECT date, mode, duration_seconds, score, created_at
+        FROM eye_exercise_sessions
+        WHERE completed = 1
+        ORDER BY id DESC
+        LIMIT 8
+    """)
+    recent = [
+        {
+            "date": r["date"],
+            "mode": r["mode"],
+            "duration_seconds": int(r["duration_seconds"] or 0),
+            "score": int(r["score"] or 0),
+            "created_at": r["created_at"],
+        }
+        for r in cur.fetchall()
+    ]
+    conn.close()
+
+    return {
+        "today_count": today_count,
+        "today_seconds": today_seconds,
+        "total_sessions": total_sessions,
+        "best_score": best_score,
+        "streak_days": streak_days,
+        "recent": recent,
     }
