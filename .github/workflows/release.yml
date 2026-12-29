@@ -41,6 +41,7 @@ jobs:
           } else {
             echo "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             Write-Host "Release v$v does not exist yet - starting build."
+            exit 0
           }
 
       - name: Set up Python 3.12
