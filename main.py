@@ -12,7 +12,7 @@ import ctypes
 import traceback
 from datetime import date
 import webview
-from app.paths import is_frozen, get_resource_dir, get_data_dir
+from app.paths import is_frozen, is_portable, get_resource_dir, get_data_dir
 
 DATA_DIR = get_data_dir()
 RESOURCE_DIR = get_resource_dir()
@@ -84,7 +84,7 @@ def check_single_instance() -> bool:
 
 def elevate_privileges():
     """Request UAC Administrator rights if not currently elevated."""
-    if "--no-elevate" in sys.argv:
+    if "--no-elevate" in sys.argv or is_portable():
         return
     if not is_running_as_admin():
         if is_frozen():

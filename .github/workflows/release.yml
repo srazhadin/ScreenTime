@@ -88,6 +88,20 @@ jobs:
           & $iscc "/DMyAppVersion=$v" "/DMyOutputBaseFilename=ScreenTime_Setup_v$v" "installer\ScreenTime.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit $LASTEXITCODE" }
 
+      - name: Build Pocket (Portable) single-file EXE
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          pyinstaller --noconfirm --clean --distpath dist_pocket --workpath build_pocket installer/ScreenTime_Pocket.spec
+          if ($LASTEXITCODE -ne 0) { throw "Pocket PyInstaller failed with exit $LASTEXITCODE" }
+          $pocketOut = "release\ScreenTime_Pocket_v$v.exe"
+          Copy-Item "dist_pocket\ScreenTime_Pocket.exe" $pocketOut -Force
+          $tmp = Join-Path $env:TEMP "selfcheck_pocket.txt"
+          $p = Start-Process -FilePath $pocketOut -ArgumentList "--self-check","--self-check-out",$tmp -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Pocket self-check failed with exit $($p.ExitCode)" }
+          Get-Content $tmp
+
       - name: Generate latest.json manifest
         if: steps.check.outputs.exists == 'false'
         shell: pwsh
@@ -97,6 +111,10 @@ jobs:
           $exePath = Join-Path "release" $exeName
           $sha = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
           $size = (Get-Item $exePath).Length
+          $pocketName = "ScreenTime_Pocket_v$v.exe"
+          $pocketPath = Join-Path "release" $pocketName
+          $pocketSha = (Get-FileHash $pocketPath -Algorithm SHA256).Hash.ToLower()
+          $pocketSize = (Get-Item $pocketPath).Length
           $notes = (git log -1 --pretty=%s)
           $repo = "${{ github.repository }}"
           $manifest = @{
@@ -108,6 +126,10 @@ jobs:
             is_mandatory = $false
             published_at = [int][double]::Parse((Get-Date -UFormat %s))
             download_url = "https://github.com/$repo/releases/download/v$v/$exeName"
+            pocket_filename = $pocketName
+            pocket_size_bytes = $pocketSize
+            pocket_sha256 = $pocketSha
+            pocket_download_url = "https://github.com/$repo/releases/download/v$v/$pocketName"
           } | ConvertTo-Json -Depth 4
           [System.IO.File]::WriteAllText((Join-Path "release" "latest.json"), $manifest, [System.Text.UTF8Encoding]::new($false))
           Get-Content (Join-Path "release" "latest.json")
@@ -120,6 +142,7 @@ jobs:
         run: |
           $v = "${{ steps.ver.outputs.version }}"
           $exePath = "release\ScreenTime_Setup_v$v.exe"
+          $pocketPath = "release\ScreenTime_Pocket_v$v.exe"
           $jsonPath = "release\latest.json"
           $notes = (git log -1 --pretty=%s)
-          gh release create "v$v" $exePath $jsonPath --title "Screen Time v$v" --notes "$notes"
+          gh release create "v$v" $exePath $pocketPath $jsonPath --title "Screen Time v$v" --notes "$notes"

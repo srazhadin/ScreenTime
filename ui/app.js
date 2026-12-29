@@ -3535,7 +3535,9 @@ async function refreshUpdateStatus() {
 function renderUpdateBanner(st) {
   if (!st) return;
   const verEl = document.getElementById('appVersionLabel');
-  if (verEl && st.current_version) verEl.textContent = st.current_version;
+  if (verEl && st.current_version) {
+    verEl.textContent = `${st.current_version}${st.is_portable ? ' (Pocket)' : ''}`;
+  }
 
   const settingsDesc = document.getElementById('settingsUpdateStatus');
   if (settingsDesc) {

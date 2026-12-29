@@ -13,7 +13,7 @@ import secrets
 from datetime import datetime, date, timedelta
 from app.categories import get_app_info, CATEGORIES, KNOWN_APPS
 from app.sites import BROWSER_EXES, extract_site_info
-from app.paths import get_data_dir
+from app.paths import get_data_dir, is_portable
 
 DB_FILE = os.path.join(get_data_dir(), "screentime.db")
 
@@ -182,7 +182,7 @@ def init_db():
     # Default settings
     default_settings = {
         "idle_timeout_seconds": "60",
-        "autostart": "1",
+        "autostart": "0" if is_portable() else "1",
         "close_to_tray": "1",
         "theme": "dark",
         "pause_tracking": "0",

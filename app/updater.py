@@ -9,6 +9,8 @@ import json
 import os
 import ssl
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -17,7 +19,7 @@ import urllib.request
 import certifi
 
 from app.database import get_setting
-from app.paths import get_data_dir
+from app.paths import get_data_dir, is_frozen, is_portable
 from app.version import APP_VERSION, is_newer_version
 
 DEFAULT_SERVER_URL = "https://screentime-friends.geolabauthkey.workers.dev"
@@ -77,6 +79,7 @@ class UpdateManager:
         with self._lock:
             return {
                 "current_version": APP_VERSION,
+                "is_portable": is_portable(),
                 "state": self._state,
                 "available_update": self._available_update,
                 "progress_percent": self._progress_percent,
@@ -177,20 +180,27 @@ class UpdateManager:
         return {"status": "started"}
 
     def _download_and_install_worker(self, rel: dict):
+        pocket_mode = is_portable() and bool(rel.get("pocket_download_url")) and bool(rel.get("pocket_sha256"))
+        dl_url = rel["pocket_download_url"] if pocket_mode else rel["download_url"]
+        expected_size = int((rel.get("pocket_size_bytes") if pocket_mode else rel.get("size_bytes")) or 0)
+        expected_sha = (rel.get("pocket_sha256") if pocket_mode else rel.get("sha256")) or ""
+
         updates_dir = os.path.join(get_data_dir(), "updates")
         os.makedirs(updates_dir, exist_ok=True)
-        filename = os.path.basename(rel.get("filename") or f"ScreenTime_Setup_v{rel['version']}.exe")
+        default_name = f"ScreenTime_Pocket_v{rel['version']}.exe" if pocket_mode else f"ScreenTime_Setup_v{rel['version']}.exe"
+        raw_name = rel.get("pocket_filename") if pocket_mode else rel.get("filename")
+        filename = os.path.basename(raw_name or default_name)
         dest_path = os.path.join(updates_dir, filename)
         tmp_path = dest_path + ".part"
 
         req = urllib.request.Request(
-            rel["download_url"],
+            dl_url,
             headers={"User-Agent": USER_AGENT},
             method="GET",
         )
         try:
             with urllib.request.urlopen(req, timeout=180.0, context=self._ssl_ctx) as resp:
-                total = int(resp.headers.get("Content-Length") or rel.get("size_bytes") or 0)
+                total = int(resp.headers.get("Content-Length") or expected_size or 0)
                 downloaded = 0
                 with open(tmp_path, "wb") as out_f:
                     while not self._stop_event.is_set():
@@ -212,7 +222,6 @@ class UpdateManager:
                 self._state = "verifying"
                 self._progress_percent = 100
 
-            expected_sha = rel.get("sha256") or ""
             if not self.verify_installer_sha256(tmp_path, expected_sha):
                 try:
                     os.remove(tmp_path)
@@ -233,19 +242,38 @@ class UpdateManager:
             with self._lock:
                 self._state = "installing"
 
-            # Launch Inno Setup installer silently and auto-relaunch app after install
-            subprocess.Popen(
-                [
-                    dest_path,
-                    "/VERYSILENT",
-                    "/SUPPRESSMSGBOXES",
-                    "/NORESTART",
-                    "/CLOSEAPPLICATIONS",
-                    "/FORCECLOSEAPPLICATIONS",
-                ],
-                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
-                close_fds=True,
-            )
+            if pocket_mode and is_frozen():
+                current_exe = os.path.abspath(sys.executable)
+                bat_path = os.path.join(tempfile.gettempdir(), "screentime_pocket_update.cmd")
+                bat_content = (
+                    "@echo off\r\n"
+                    "timeout /t 2 /nobreak >nul\r\n"
+                    f'move /y "{dest_path}" "{current_exe}" >nul 2>&1\r\n'
+                    f'if errorlevel 1 copy /y "{dest_path}" "{current_exe}" >nul\r\n'
+                    f'start "" "{current_exe}"\r\n'
+                    'del "%~f0"\r\n'
+                )
+                with open(bat_path, "w", encoding="utf-8") as bf:
+                    bf.write(bat_content)
+                subprocess.Popen(
+                    ["cmd.exe", "/c", bat_path],
+                    creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
+                    close_fds=True,
+                )
+            else:
+                # Launch Inno Setup installer silently and auto-relaunch app after install
+                subprocess.Popen(
+                    [
+                        dest_path,
+                        "/VERYSILENT",
+                        "/SUPPRESSMSGBOXES",
+                        "/NORESTART",
+                        "/CLOSEAPPLICATIONS",
+                        "/FORCECLOSEAPPLICATIONS",
+                    ],
+                    creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+                    close_fds=True,
+                )
 
             time.sleep(0.8)
             if self._on_quit_callback:
